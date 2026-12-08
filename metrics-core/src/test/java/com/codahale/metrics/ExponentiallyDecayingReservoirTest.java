@@ -7,6 +7,9 @@ import org.junit.runners.Parameterized;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -402,6 +405,47 @@ public class ExponentiallyDecayingReservoirTest {
         assertThat(snapshot.getMean()).isEqualTo(1000);
         assertThat(snapshot.getMedian()).isEqualTo(1000);
         assertThat(snapshot.size()).isEqualTo(1);
+    }
+
+    @Test
+    public void concurrentInitialUpdatesShouldNotExceedReservoirSize() throws Exception {
+        final int size = 2;
+        final int threads = 8;
+        final ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            for (int round = 0; round < 500; round++) {
+                final Reservoir reservoir = reservoirFactory.create(size, 0.015);
+                final AtomicInteger ready = new AtomicInteger(0);
+                final AtomicBoolean go = new AtomicBoolean(false);
+                final CountDownLatch done = new CountDownLatch(threads);
+                for (int t = 0; t < threads; t++) {
+                    final int worker = t;
+                    executor.execute(() -> {
+                        ready.incrementAndGet();
+                        while (!go.get() && !Thread.currentThread().isInterrupted()) {
+                            Thread.yield();
+                        }
+                        try {
+                            for (int i = 0; i < 3; i++) {
+                                reservoir.update(worker * 3L + i);
+                            }
+                        } finally {
+                            done.countDown();
+                        }
+                    });
+                }
+                while (ready.get() < threads) {
+                    Thread.yield();
+                }
+                go.set(true);
+                assertThat(done.await(10, TimeUnit.SECONDS)).isTrue();
+
+                assertThat(reservoir.size()).isEqualTo(size);
+                assertThat(reservoir.getSnapshot().size()).isEqualTo(size);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     private static void assertAllValuesBetween(Reservoir reservoir,
