@@ -91,23 +91,21 @@ public class ExponentiallyDecayingReservoir implements Reservoir {
      * @param timestamp the epoch timestamp of {@code value} in seconds
      */
     public void update(long value, long timestamp) {
+        if (size <= 0) {
+            return;
+        }
         rescaleIfNeeded();
         lockForRegularUsage();
         try {
             final double itemWeight = weight(timestamp - startTime);
-            final WeightedSample sample = new WeightedSample(value, itemWeight);
             final double priority = itemWeight / ThreadLocalRandom.current().nextDouble();
 
-            final long newCount = count.incrementAndGet();
-            if (newCount <= size || values.isEmpty()) {
-                values.put(priority, sample);
-            } else {
-                Double first = values.firstKey();
-                if (first < priority && values.putIfAbsent(priority, sample) == null) {
-                    // ensure we always remove an item
-                    while (values.remove(first) == null) {
-                        first = values.firstKey();
-                    }
+            final boolean mapIsFull = count.get() >= size;
+            if (!mapIsFull || values.firstKey() < priority) {
+                final WeightedSample sample = new WeightedSample(value, itemWeight);
+                if (values.putIfAbsent(priority, sample) == null
+                        && (mapIsFull || count.incrementAndGet() > size)) {
+                    values.pollFirstEntry();
                 }
             }
         } finally {
