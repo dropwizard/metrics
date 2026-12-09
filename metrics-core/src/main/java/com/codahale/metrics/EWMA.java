@@ -84,8 +84,9 @@ public class EWMA {
     }
 
     /**
-     * Create a new EWMA which counts events in the given counter. The counter may be shared by EWMAs that
-     * consume the same events, in which case they must be ticked with {@link #tick(long)}.
+     * Create a new EWMA whose events are counted in the given counter, which may be shared with other EWMAs that
+     * consume the same events. The counter's owner then updates and drains it, and ticks this EWMA with
+     * {@link #tick(long)}.
      */
     private EWMA(double alpha, long interval, TimeUnit intervalUnit, LongAdder uncounted) {
         this.interval = intervalUnit.toNanos(interval);
@@ -118,8 +119,9 @@ public class EWMA {
     }
 
     /**
-     * Mark the passage of time and decay the current rate accordingly, using a count of events tracked
-     * outside of this EWMA instead of the ones passed to {@link #update(long)}.
+     * Mark the passage of time and decay the current rate accordingly, given the number of events since the last
+     * tick. Used when the events are counted by the owner of a shared counter, as in
+     * {@link ExponentialMovingAverages}.
      *
      * @param count the number of events since the last tick
      */
