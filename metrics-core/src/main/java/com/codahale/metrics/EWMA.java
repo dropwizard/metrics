@@ -27,7 +27,7 @@ public class EWMA {
     private volatile boolean initialized = false;
     private volatile double rate = 0.0;
 
-    private final LongAdder uncounted = new LongAdder();
+    private final LongAdder uncounted;
     private final double alpha, interval;
 
     /**
@@ -37,7 +37,11 @@ public class EWMA {
      * @return a one-minute EWMA
      */
     public static EWMA oneMinuteEWMA() {
-        return new EWMA(M1_ALPHA, INTERVAL, TimeUnit.SECONDS);
+        return oneMinuteEWMA(new LongAdder());
+    }
+
+    static EWMA oneMinuteEWMA(LongAdder uncounted) {
+        return new EWMA(M1_ALPHA, INTERVAL, TimeUnit.SECONDS, uncounted);
     }
 
     /**
@@ -47,7 +51,11 @@ public class EWMA {
      * @return a five-minute EWMA
      */
     public static EWMA fiveMinuteEWMA() {
-        return new EWMA(M5_ALPHA, INTERVAL, TimeUnit.SECONDS);
+        return fiveMinuteEWMA(new LongAdder());
+    }
+
+    static EWMA fiveMinuteEWMA(LongAdder uncounted) {
+        return new EWMA(M5_ALPHA, INTERVAL, TimeUnit.SECONDS, uncounted);
     }
 
     /**
@@ -57,7 +65,11 @@ public class EWMA {
      * @return a fifteen-minute EWMA
      */
     public static EWMA fifteenMinuteEWMA() {
-        return new EWMA(M15_ALPHA, INTERVAL, TimeUnit.SECONDS);
+        return fifteenMinuteEWMA(new LongAdder());
+    }
+
+    static EWMA fifteenMinuteEWMA(LongAdder uncounted) {
+        return new EWMA(M15_ALPHA, INTERVAL, TimeUnit.SECONDS, uncounted);
     }
 
     /**
@@ -68,8 +80,18 @@ public class EWMA {
      * @param intervalUnit the time unit of the tick interval
      */
     public EWMA(double alpha, long interval, TimeUnit intervalUnit) {
+        this(alpha, interval, intervalUnit, new LongAdder());
+    }
+
+    /**
+     * Create a new EWMA whose events are counted in the given counter, which may be shared with other EWMAs that
+     * consume the same events. The counter's owner then updates and drains it, and ticks this EWMA with
+     * {@link #tick(long)}.
+     */
+    private EWMA(double alpha, long interval, TimeUnit intervalUnit, LongAdder uncounted) {
         this.interval = intervalUnit.toNanos(interval);
         this.alpha = alpha;
+        this.uncounted = uncounted;
     }
 
     /**
@@ -93,7 +115,17 @@ public class EWMA {
      * Mark the passage of time and decay the current rate accordingly.
      */
     public void tick() {
-        final long count = uncounted.sumThenReset();
+        tick(uncounted.sumThenReset());
+    }
+
+    /**
+     * Mark the passage of time and decay the current rate accordingly, given the number of events since the last
+     * tick. Used when the events are counted by the owner of a shared counter, as in
+     * {@link ExponentialMovingAverages}.
+     *
+     * @param count the number of events since the last tick
+     */
+    void tick(long count) {
         final double instantRate = count / interval;
         if (initialized) {
             final double oldRate = this.rate;

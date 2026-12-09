@@ -2,6 +2,7 @@ package com.codahale.metrics;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
 
 /**
  * A triple (one, five and fifteen minutes) of exponentially-weighted moving average rates as needed by {@link Meter}.
@@ -33,9 +34,11 @@ public class ExponentialMovingAverages implements MovingAverages {
         maxTicks = m3Ticks;
     }
 
-    private final EWMA m1Rate = EWMA.oneMinuteEWMA();
-    private final EWMA m5Rate = EWMA.fiveMinuteEWMA();
-    private final EWMA m15Rate = EWMA.fifteenMinuteEWMA();
+    // All three EWMAs consume the same events, so they share one counter rather than counting each event three times.
+    private final LongAdder uncounted = new LongAdder();
+    private final EWMA m1Rate = EWMA.oneMinuteEWMA(uncounted);
+    private final EWMA m5Rate = EWMA.fiveMinuteEWMA(uncounted);
+    private final EWMA m15Rate = EWMA.fifteenMinuteEWMA(uncounted);
 
     private final AtomicLong lastTick;
     private final Clock clock;
@@ -57,9 +60,7 @@ public class ExponentialMovingAverages implements MovingAverages {
 
     @Override
     public void update(long n) {
-        m1Rate.update(n);
-        m5Rate.update(n);
-        m15Rate.update(n);
+        uncounted.add(n);
     }
 
     @Override
@@ -80,9 +81,10 @@ public class ExponentialMovingAverages implements MovingAverages {
                 {
                     for (long i = 0; i < requiredTicks; i++)
                     {
-                        m1Rate.tick();
-                        m5Rate.tick();
-                        m15Rate.tick();
+                        final long count = uncounted.sumThenReset();
+                        m1Rate.tick(count);
+                        m5Rate.tick(count);
+                        m15Rate.tick(count);
                     }
                 }
             }
