@@ -7,6 +7,9 @@ import org.junit.Test;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import static com.codahale.metrics.MetricRegistry.name;
@@ -614,6 +617,43 @@ public class MetricRegistryTest {
 
         assertThat(deepChildMetrics.size()).isEqualTo(1);
         assertThat(childMetrics.size()).isEqualTo(3);
+    }
+
+    @Test
+    public void getOrAddRetriesWhenAConcurrentlyAddedMetricIsRemovedAgain() {
+        // Simulates two other threads: one registers a counter under the name right after our
+        // first lookup, the other removes it right after our registration attempt has failed.
+        final AtomicBoolean firstLookup = new AtomicBoolean(true);
+        final ConcurrentMap<String, Metric> racyMap = new ConcurrentHashMap<String, Metric>() {
+            @Override
+            public Metric get(Object key) {
+                if (firstLookup.getAndSet(false)) {
+                    super.putIfAbsent((String) key, new Counter());
+                    return null;
+                }
+                return super.get(key);
+            }
+
+            @Override
+            public Metric putIfAbsent(String key, Metric value) {
+                final Metric existing = super.putIfAbsent(key, value);
+                if (existing != null) {
+                    super.remove(key, existing);
+                }
+                return existing;
+            }
+        };
+        final MetricRegistry registry = new MetricRegistry() {
+            @Override
+            protected ConcurrentMap<String, Metric> buildMap() {
+                return racyMap;
+            }
+        };
+
+        final Counter counter = registry.counter("counter");
+
+        assertThat(counter).isNotNull();
+        assertThat(registry.getCounters()).containsOnly(entry("counter", counter));
     }
 
     @Test

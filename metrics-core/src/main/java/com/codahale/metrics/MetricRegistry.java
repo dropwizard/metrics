@@ -513,16 +513,27 @@ public class MetricRegistry implements MetricSet {
 
     @SuppressWarnings("unchecked")
     private <T extends Metric> T getOrAdd(String name, MetricBuilder<T> builder) {
-        final Metric metric = metrics.get(name);
-        if (builder.isInstance(metric)) {
-            return (T) metric;
-        } else if (metric == null) {
+        while (true) {
+            final Metric metric = metrics.get(name);
+            if (builder.isInstance(metric)) {
+                return (T) metric;
+            } else if (metric != null) {
+                break;
+            }
+            final T newMetric = builder.newMetric();
             try {
-                return register(name, builder.newMetric());
+                return register(name, newMetric);
             } catch (IllegalArgumentException e) {
-                final Metric added = metrics.get(name);
-                if (builder.isInstance(added)) {
-                    return (T) added;
+                // Another thread registered a metric under this name first. It may have been removed
+                // again before we could look it up, so retry instead of reporting a type conflict
+                // that does not exist. Metric sets are registered under derived names, so a retry
+                // would not help them.
+                if (newMetric instanceof MetricSet) {
+                    final Metric added = metrics.get(name);
+                    if (builder.isInstance(added)) {
+                        return (T) added;
+                    }
+                    break;
                 }
             }
         }
