@@ -112,7 +112,7 @@ public class MetricsModule extends Module {
 
         public MeterSerializer(TimeUnit rateUnit) {
             super(Meter.class);
-            this.rateFactor = rateUnit.toSeconds(1);
+            this.rateFactor = rateUnit.toNanos(1) / (double) TimeUnit.SECONDS.toNanos(1);
             this.rateUnit = calculateRateUnit(rateUnit, "events");
         }
 
@@ -146,7 +146,7 @@ public class MetricsModule extends Module {
                                 boolean showSamples) {
             super(Timer.class);
             this.rateUnit = calculateRateUnit(rateUnit, "calls");
-            this.rateFactor = rateUnit.toSeconds(1);
+            this.rateFactor = rateUnit.toNanos(1) / (double) TimeUnit.SECONDS.toNanos(1);
             this.durationUnit = durationUnit.toString().toLowerCase(Locale.US);
             this.durationFactor = 1.0 / durationUnit.toNanos(1);
             this.showSamples = showSamples;

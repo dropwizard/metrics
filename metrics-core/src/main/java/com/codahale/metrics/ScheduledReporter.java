@@ -64,7 +64,7 @@ public abstract class ScheduledReporter implements Closeable, Reporter {
     private final MetricFilter filter;
     private final long durationFactor;
     private final String durationUnit;
-    private final long rateFactor;
+    private final double rateFactor;
     private final String rateUnit;
 
     /**
@@ -140,7 +140,7 @@ public abstract class ScheduledReporter implements Closeable, Reporter {
         this.filter = filter;
         this.executor = executor == null ? createDefaultExecutor(name) : executor;
         this.shutdownExecutorOnStop = shutdownExecutorOnStop;
-        this.rateFactor = rateUnit.toSeconds(1);
+        this.rateFactor = rateUnit.toNanos(1) / (double) TimeUnit.SECONDS.toNanos(1);
         this.rateUnit = calculateRateUnit(rateUnit);
         this.durationFactor = durationUnit.toNanos(1);
         this.durationUnit = durationUnit.toString().toLowerCase(Locale.US);

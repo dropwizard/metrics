@@ -102,6 +102,20 @@ public class MetricsModuleTest {
     }
 
     @Test
+    public void serializesRatesPerMillisecond() throws Exception {
+        final ObjectMapper millis = new ObjectMapper().registerModule(
+                new MetricsModule(TimeUnit.MILLISECONDS, TimeUnit.SECONDS, false));
+        final Meter meter = mock(Meter.class);
+        when(meter.getMeanRate()).thenReturn(2000.0);
+        final Timer timer = mock(Timer.class);
+        when(timer.getSnapshot()).thenReturn(mock(Snapshot.class));
+        when(timer.getOneMinuteRate()).thenReturn(500.0);
+
+        assertThat(millis.valueToTree(meter).get("mean_rate").doubleValue()).isEqualTo(2.0);
+        assertThat(millis.valueToTree(timer).get("m1_rate").doubleValue()).isEqualTo(0.5);
+    }
+
+    @Test
     public void serializesMeters() throws Exception {
         final Meter meter = mock(Meter.class);
         when(meter.getCount()).thenReturn(1L);
