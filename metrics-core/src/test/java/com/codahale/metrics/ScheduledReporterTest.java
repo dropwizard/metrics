@@ -67,6 +67,14 @@ public class ScheduledReporterTest {
     }
 
     @Test
+    public void convertsRatesToSubsecondUnits() {
+        try (DummyReporter r = new DummyReporter(registry, "example", MetricFilter.ALL,
+                TimeUnit.MILLISECONDS, TimeUnit.SECONDS)) {
+            assertEquals(2.0, r.convertRate(2000.0), 0.0);
+        }
+    }
+
+    @Test
     public void createWithNullMetricRegistry() {
         ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
         DummyReporter r = null;

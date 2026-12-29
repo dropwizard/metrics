@@ -191,6 +191,18 @@ public class JmxReporterTest {
     }
 
     @Test
+    public void reportsRatesPerMillisecond() throws Exception {
+        final String domain = name + ".millis";
+        try (JmxReporter millis = JmxReporter.forRegistry(registry)
+                .inDomain(domain).convertRatesTo(TimeUnit.MILLISECONDS).build()) {
+            millis.start();
+            ObjectName objectName = concreteObjectNameFactory.createName("meters", domain, "test.meter");
+            assertThat(mBeanServer.getAttribute(objectName, "MeanRate")).isEqualTo(0.002);
+            assertThat(mBeanServer.getAttribute(objectName, "RateUnit")).isEqualTo("events/millisecond");
+        }
+    }
+
+    @Test
     public void registersMBeansForMeters() throws Exception {
         final AttributeList attributes = getAttributes("meters", "test.meter",
                 "Count",

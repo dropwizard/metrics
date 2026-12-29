@@ -358,7 +358,7 @@ public class JmxReporter implements Reporter, Closeable {
         private JmxMeter(Metered metric, ObjectName objectName, TimeUnit rateUnit) {
             super(objectName);
             this.metric = metric;
-            this.rateFactor = rateUnit.toSeconds(1);
+            this.rateFactor = rateUnit.toNanos(1) / (double) TimeUnit.SECONDS.toNanos(1);
             this.rateUnit = ("events/" + calculateRateUnit(rateUnit)).intern();
         }
 
