@@ -25,7 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class GraphiteTest {
-    private final String host = "example.com";
+    private final String host = "localhost";
     private final int port = 1234;
     private final SocketFactory socketFactory = mock(SocketFactory.class);
     private final InetSocketAddress address = new InetSocketAddress(host, port);

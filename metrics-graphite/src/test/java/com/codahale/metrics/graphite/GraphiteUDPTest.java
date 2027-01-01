@@ -12,7 +12,7 @@ import static org.mockito.Mockito.verify;
 
 public class GraphiteUDPTest {
 
-    private final String host = "example.com";
+    private final String host = "localhost";
     private final int port = 1234;
 
     private GraphiteUDP graphiteUDP;
