@@ -22,7 +22,7 @@ import static org.mockito.Mockito.times;
 
 class InfluxDbUdpTest {
 
-    private final String host = "example.com";
+    private final String host = "localhost";
     private final int port = 1234;
 
     private InfluxDbUdpSender influxdbUdp;
