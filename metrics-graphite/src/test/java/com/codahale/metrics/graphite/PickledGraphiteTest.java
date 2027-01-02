@@ -34,7 +34,7 @@ import static org.mockito.Mockito.when;
 
 public class PickledGraphiteTest {
     private final SocketFactory socketFactory = mock(SocketFactory.class);
-    private final InetSocketAddress address = new InetSocketAddress("example.com", 1234);
+    private final InetSocketAddress address = new InetSocketAddress("localhost", 1234);
     private final PickledGraphite graphite = new PickledGraphite(address, socketFactory, UTF_8, 2);
 
     private final Socket socket = mock(Socket.class);
